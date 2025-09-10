@@ -38,7 +38,7 @@ class CanvasCubit extends Cubit<CanvasState> {
   void addText(String text) {
     // Calculate offset based on the number of existing text items
     final offset = state.textItems.length * 20.0; // 20px offset for each item
-    
+
     final newTextItem = TextItem(
       text: text,
       x: 50 + offset,
@@ -70,6 +70,8 @@ class CanvasCubit extends Cubit<CanvasState> {
       fontWeight: FontWeight.normal,
       fontFamily: 'Roboto',
       isUnderlined: false,
+      isHighlighted: false,
+      highlightColor: null,
       color: Colors.white, // Reset to default color
     );
     _updateState(textItems: updatedItems);
@@ -99,15 +101,38 @@ class CanvasCubit extends Cubit<CanvasState> {
 
       // Save image to app's document directory
       final savedPath = await _saveImageToAppDirectory(image);
-      
+
       if (savedPath != null) {
         _updateState(backgroundImagePath: savedPath);
-        emit(state.copyWith(message: 'Background image uploaded successfully!'));
+        emit(
+            state.copyWith(message: 'Background image uploaded successfully!'));
       }
     } catch (e) {
       print('Error uploading background image: $e');
       emit(state.copyWith(message: 'Error uploading image: $e'));
     }
+  }
+
+  // Method to toggle text highlighting
+  void toggleTextHighlight(int index, {Color? highlightColor}) {
+    final updatedItems = List<TextItem>.from(state.textItems);
+    final currentItem = updatedItems[index];
+
+    updatedItems[index] = currentItem.copyWith(
+      isHighlighted: !currentItem.isHighlighted,
+      highlightColor: highlightColor ?? Colors.yellow,
+    );
+    _updateState(textItems: updatedItems);
+  }
+
+// Method to set specific highlight color
+  void changeHighlightColor(int index, Color color) {
+    final updatedItems = List<TextItem>.from(state.textItems);
+    updatedItems[index] = updatedItems[index].copyWith(
+      isHighlighted: true,
+      highlightColor: color,
+    );
+    _updateState(textItems: updatedItems);
   }
 
   // Method to take photo for background
@@ -122,10 +147,11 @@ class CanvasCubit extends Cubit<CanvasState> {
 
       // Save image to app's document directory
       final savedPath = await _saveImageToAppDirectory(image);
-      
+
       if (savedPath != null) {
         _updateState(backgroundImagePath: savedPath);
-        emit(state.copyWith(message: 'Background photo captured successfully!'));
+        emit(
+            state.copyWith(message: 'Background photo captured successfully!'));
       }
     } catch (e) {
       print('Error taking photo for background: $e');
@@ -139,7 +165,7 @@ class CanvasCubit extends Cubit<CanvasState> {
     if (state.backgroundImagePath != null) {
       _deleteImageFile(state.backgroundImagePath!);
     }
-    
+
     _updateState(clearBackgroundImage: true);
     emit(state.copyWith(message: 'Background image removed'));
   }
@@ -148,13 +174,14 @@ class CanvasCubit extends Cubit<CanvasState> {
   Future<String?> _saveImageToAppDirectory(XFile image) async {
     try {
       final appDir = await getApplicationDocumentsDirectory();
-      final fileName = 'bg_${DateTime.now().millisecondsSinceEpoch}${path.extension(image.path)}';
+      final fileName =
+          'bg_${DateTime.now().millisecondsSinceEpoch}${path.extension(image.path)}';
       final savedPath = path.join(appDir.path, fileName);
-      
+
       // Copy the file to app directory
       final File imageFile = File(image.path);
       await imageFile.copy(savedPath);
-      
+
       print('Image saved to: $savedPath');
       return savedPath;
     } catch (e) {
@@ -255,7 +282,7 @@ class CanvasCubit extends Cubit<CanvasState> {
     if (state.backgroundImagePath != null) {
       _deleteImageFile(state.backgroundImagePath!);
     }
-    
+
     emit(
       state.copyWith(
         textItems: [],
@@ -303,26 +330,32 @@ class CanvasCubit extends Cubit<CanvasState> {
       print('🔄 Saving page: $pageName');
 
       final pageData = {
-        'textItems': state.textItems.map((item) => {
-          'text': item.text,
-          'x': item.x,
-          'y': item.y,
-          'fontSize': item.fontSize,
-          'fontWeight': item.fontWeight.index,
-          'fontStyle': item.fontStyle.index,
-          'color': item.color.value,
-          'fontFamily': item.fontFamily,
-          'isUnderlined': item.isUnderlined,
-        }).toList(),
+        'textItems': state.textItems
+            .map((item) => {
+                  'text': item.text,
+                  'x': item.x,
+                  'y': item.y,
+                  'fontSize': item.fontSize,
+                  'fontWeight': item.fontWeight.index,
+                  'fontStyle': item.fontStyle.index,
+                  'color': item.color.value,
+                  'fontFamily': item.fontFamily,
+                  'isUnderlined': item.isUnderlined,
+                  'isHighlighted': item.isHighlighted,
+                  'highlightColor': item.highlightColor?.value,
+                })
+            .toList(),
         'backgroundColor': state.backgroundColor.value,
-        'backgroundImagePath': state.backgroundImagePath, // Save background image path
+        'backgroundImagePath':
+            state.backgroundImagePath, // Save background image path
         'timestamp': DateTime.now().millisecondsSinceEpoch,
       };
 
       print('📦 Page data: ${jsonEncode(pageData)}');
 
       // Save the page data
-      final saved = await prefs.setString('page_$pageName', jsonEncode(pageData));
+      final saved =
+          await prefs.setString('page_$pageName', jsonEncode(pageData));
       print('💾 Page saved successfully: $saved');
 
       // Update saved pages list
@@ -393,12 +426,16 @@ class CanvasCubit extends Cubit<CanvasState> {
           color: Color(item['color']),
           fontFamily: item['fontFamily'],
           isUnderlined: item['isUnderlined'] ?? false,
+          isHighlighted: item['isHighlighted'] ?? false, 
+          highlightColor: item['highlightColor'] != null
+              ? Color(item['highlightColor'])
+              : null, 
         );
       }).toList();
 
       // Load background image path if it exists
       final backgroundImagePath = pageData['backgroundImagePath'] as String?;
-      
+
       // Verify the background image file still exists
       String? validImagePath;
       if (backgroundImagePath != null) {
@@ -437,7 +474,7 @@ class CanvasCubit extends Cubit<CanvasState> {
     if (state.backgroundImagePath != null) {
       _deleteImageFile(state.backgroundImagePath!);
     }
-    
+
     emit(state.copyWith(
       textItems: [],
       backgroundColor: Colors.black,
@@ -485,8 +522,9 @@ class CanvasCubit extends Cubit<CanvasState> {
       if (pageDataString != null) {
         try {
           final pageData = jsonDecode(pageDataString);
-          final backgroundImagePath = pageData['backgroundImagePath'] as String?;
-          
+          final backgroundImagePath =
+              pageData['backgroundImagePath'] as String?;
+
           // Delete the background image file if it exists
           if (backgroundImagePath != null) {
             await _deleteImageFile(backgroundImagePath);
@@ -546,9 +584,11 @@ class CanvasCubit extends Cubit<CanvasState> {
         'name': pageName,
         'textCount': (pageData['textItems'] as List).length,
         'backgroundColor': Color(pageData['backgroundColor']),
-        'backgroundImagePath': pageData['backgroundImagePath'], // Include background image
+        'backgroundImagePath':
+            pageData['backgroundImagePath'], // Include background image
         'timestamp': pageData['timestamp'],
-        'lastModified': DateTime.fromMillisecondsSinceEpoch(pageData['timestamp']),
+        'lastModified':
+            DateTime.fromMillisecondsSinceEpoch(pageData['timestamp']),
       };
 
       print('✅ Preview generated for $pageName: ${preview['textCount']} items');
@@ -578,7 +618,8 @@ class CanvasCubit extends Cubit<CanvasState> {
         if (pageDataString != null) {
           try {
             final pageData = jsonDecode(pageDataString);
-            final backgroundImagePath = pageData['backgroundImagePath'] as String?;
+            final backgroundImagePath =
+                pageData['backgroundImagePath'] as String?;
             if (backgroundImagePath != null) {
               await _deleteImageFile(backgroundImagePath);
             }
@@ -589,7 +630,8 @@ class CanvasCubit extends Cubit<CanvasState> {
       }
 
       // Clear all saved page data
-      final keysToRemove = allKeys.where((key) => key.startsWith('page_') || key == 'saved_pages');
+      final keysToRemove = allKeys
+          .where((key) => key.startsWith('page_') || key == 'saved_pages');
       for (final key in keysToRemove) {
         await prefs.remove(key);
       }
